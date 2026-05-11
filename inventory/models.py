@@ -10,7 +10,6 @@ class SapCompany(models.Model):
     label = models.CharField(max_length=160)
     database = models.CharField(max_length=160, unique=True)
     hana_ok = models.BooleanField(default=False)
-    service_layer_ok = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

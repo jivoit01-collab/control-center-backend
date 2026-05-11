@@ -26,7 +26,7 @@ class SimpleCorsMiddleware:
             response["Access-Control-Allow-Headers"] = (
                 "Accept, Authorization, Content-Type, X-CSRFToken, X-Requested-With"
             )
-            response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response["Access-Control-Allow-Methods"] = "DELETE, GET, PATCH, POST, OPTIONS"
 
         return response
 
