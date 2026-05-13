@@ -18,5 +18,6 @@ urlpatterns = [
     path("api/", include("database_connections.urls")),
     path("api/", include("employee_hierarchy.urls")),
     path("api/", include("exim_reports.urls")),
+    path("api/", include("fmcg_sales.urls")),
     path("api/", include("inventory.urls")),
 ]
