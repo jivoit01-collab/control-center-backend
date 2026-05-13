@@ -117,14 +117,14 @@ class FmcgSalesRepository:
             company,
             f"""
             select
-              line."ItemCode" as "sku",
-              coalesce(max(item."ItemName"), line."ItemCode") as "sku_name",
+              coalesce(line."ItemCode", 'UNASSIGNED') as "sku",
+              coalesce(max(item."ItemName"), max(coalesce(line."ItemCode", 'Unassigned SKU'))) as "sku_name",
               coalesce(max(item_group."ItmsGrpNam"), 'Unassigned') as "category",
               coalesce(sum(line."LineTotal"), 0) as "revenue",
               coalesce(sum(line."Quantity"), 0) as "quantity"
             {self._sales_from(company.database)}
             {self._sales_where(filters)}
-            group by line."ItemCode"
+            group by coalesce(line."ItemCode", 'UNASSIGNED')
             order by "revenue" desc
             limit {int(limit)}
             """,
@@ -271,14 +271,14 @@ class FmcgSalesRepository:
             company,
             f"""
             select
-              movement."ItemCode" as "sku",
-              coalesce(max(item."ItemName"), movement."ItemCode") as "sku_name",
+              coalesce(movement."ItemCode", 'UNASSIGNED') as "sku",
+              coalesce(max(item."ItemName"), max(coalesce(movement."ItemCode", 'Unassigned SKU'))) as "sku_name",
               coalesce(sum(movement."OutQty"), 0) as "out_qty",
               coalesce(sum(movement."InQty"), 0) as "in_qty"
             from {_table(company.database, "OINM")} movement
             left join {_table(company.database, "OITM")} item on item."ItemCode" = movement."ItemCode"
             where movement."DocDate" between ? and ?
-            group by movement."ItemCode"
+            group by coalesce(movement."ItemCode", 'UNASSIGNED')
             order by "out_qty" desc
             limit {int(limit)}
             """,
@@ -357,4 +357,3 @@ class FmcgSalesRepository:
 
     def _region_expr(self) -> str:
         return 'coalesce(nullif(customer."City", \'\'), \'Unassigned\')'
-
