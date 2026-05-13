@@ -6,7 +6,6 @@ from typing import Any
 
 from .hana import HanaClient, table
 from .sap_config import SapCompany, get_sap_config
-from .service_layer import ServiceLayerClient
 
 
 class InventoryService:
@@ -37,7 +36,7 @@ class InventoryService:
 
         return {
             "hana": {"status": hana_status, "error": hana_error},
-            "service_layer_companies": ServiceLayerClient().health(),
+            "companies": self.companies(),
         }
 
     def dashboard(self, company_key: str | None = None) -> dict[str, Any]:

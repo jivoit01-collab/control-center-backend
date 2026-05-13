@@ -18,7 +18,7 @@ from .models import (
 
 @admin.register(SapCompany)
 class SapCompanyAdmin(admin.ModelAdmin):
-    list_display = ("label", "key", "database", "hana_ok", "service_layer_ok", "last_seen_at")
+    list_display = ("label", "key", "database", "hana_ok", "last_seen_at")
     search_fields = ("label", "key", "database")
 
 

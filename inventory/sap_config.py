@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from functools import lru_cache
-from urllib.parse import urlparse
 
-from django.conf import settings
+from django.db import OperationalError, ProgrammingError
 
 
 @dataclass(frozen=True)
@@ -14,17 +12,11 @@ class SapCompany:
     env_key: str
     label: str
     database: str
+    connection_key: str = ""
 
 
 @dataclass(frozen=True)
 class SapRuntimeConfig:
-    hana_host: str
-    hana_port: int
-    hana_user: str
-    hana_password: str
-    service_layer_base_url: str
-    service_layer_user: str
-    service_layer_password: str
     companies: tuple[SapCompany, ...]
 
     def company_for_key(self, value: str | None) -> SapCompany:
@@ -40,6 +32,7 @@ class SapRuntimeConfig:
                 company.key,
                 normalize_company_key(company.env_key),
                 normalize_company_key(company.database),
+                normalize_company_key(company.connection_key),
             }:
                 return company
 
@@ -58,43 +51,38 @@ def label_from_key(value: str) -> str:
     return " ".join(part.capitalize() for part in key.split("_"))
 
 
-def service_layer_base_url(raw_url: str) -> str:
-    raw_url = raw_url.rstrip("/")
-    parsed = urlparse(raw_url)
+def _connection_companies() -> list[SapCompany]:
+    try:
+        from database_connections.models import DatabaseConnection
+    except Exception:
+        return []
 
-    if parsed.path.rstrip("/").endswith("/b1s/v2"):
-        return raw_url
+    try:
+        connections = DatabaseConnection.objects.filter(
+            database_type=DatabaseConnection.TYPE_SAP_HANA,
+            is_active=True,
+        ).order_by("name", "key")
+    except (OperationalError, ProgrammingError):
+        return []
 
-    origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else raw_url
-    return f"{origin}/b1s/v2"
-
-
-@lru_cache(maxsize=1)
-def get_sap_config() -> SapRuntimeConfig:
-    env = settings.SAP_ENV
-    companies = []
-
-    for env_key, database in sorted(env.items()):
-        if not env_key.startswith("COMPANY_DB_"):
-            continue
-        if not database:
+    companies: list[SapCompany] = []
+    for connection in connections:
+        schema = connection.schema_name or connection.database_name or connection.name
+        if not schema:
             continue
         companies.append(
             SapCompany(
-                key=normalize_company_key(env_key),
-                env_key=env_key,
-                label=label_from_key(env_key),
-                database=database,
+                key=normalize_company_key(schema),
+                env_key=connection.key,
+                label=connection.name or label_from_key(schema),
+                database=schema,
+                connection_key=connection.key,
             )
         )
+    return companies
 
+
+def get_sap_config() -> SapRuntimeConfig:
     return SapRuntimeConfig(
-        hana_host=env.get("HANA_HOST", ""),
-        hana_port=int(env.get("HANA_PORT", "30015")),
-        hana_user=env.get("HANA_USER", ""),
-        hana_password=env.get("HANA_PASSWORD", ""),
-        service_layer_base_url=service_layer_base_url(env.get("SL_URL", "")),
-        service_layer_user=env.get("SL_USER", ""),
-        service_layer_password=env.get("SL_PASSWORD", ""),
-        companies=tuple(companies),
+        companies=tuple(_connection_companies()),
     )

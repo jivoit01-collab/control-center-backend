@@ -1,6 +1,8 @@
 # Environment
 .env
 .env.local
+.env.*
+!.env.example
 .venv/
 *venv*
 
@@ -12,8 +14,18 @@ __pycache__/
 
 # Django
 db.sqlite3
+*.sqlite3
+*.db
 *.log
 media/
+staticfiles/
+
+# Test / coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
 # IDE
 .idea/
@@ -35,3 +47,5 @@ firebase-service-account.json
 # keys
 private
 private.pub
+*.pem
+*.key
