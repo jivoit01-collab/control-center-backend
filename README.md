@@ -8,6 +8,8 @@ The first implemented module is SAP Inventory. It is read-only and uses:
 - SAP HANA for inventory reporting queries
 - Local cache tables for the frontend inventory cockpit
 - `.env` secret keys for database passwords
+- A Django-native Realise Dashboard app migrated from the standalone FastAPI dashboard
+- Employee Hierarchy APIs backed by the existing JSAPLIVE3 SQL Server `[Hie]` schema
 
 ## Run
 
@@ -16,6 +18,8 @@ uv run --with-requirements requirements.txt python manage.py runserver 127.0.0.1
 ```
 
 ## Useful endpoints
+
+All `/api/*` application endpoints require the shared Control Center session except `/api/auth/*`.
 
 ```text
 GET  /health/
@@ -46,6 +50,26 @@ POST /api/sync/sap/inventory/run/
 GET  /api/database-connections/
 DELETE /api/database-connections/{key}/
 POST /api/database-connections/{key}/health/
+GET  /api/auth/session/
+POST /api/auth/login/
+POST /api/auth/logout/
+GET  /api/employee-hierarchy/summary/
+GET  /api/employee-hierarchy/tree/
+GET  /api/employee-hierarchy/employees/?page_size=50
+GET  /api/employee-hierarchy/employees/{employee_id}/
+POST /api/employee-hierarchy/employees/
+PATCH /api/employee-hierarchy/employees/{employee_id}/
+DELETE /api/employee-hierarchy/employees/{employee_id}/
+GET  /api/employee-hierarchy/departments/?include_sub_departments=true
+GET  /api/employee-hierarchy/role-types/
+GET  /api/employee-hierarchy/orphans/
+GET  /realise-dashboard/
+GET  /api/realise/health
+POST /api/realise/sales-data
+POST /api/realise/historical-realise
+POST /api/realise/drill-down
+GET  /api/realise/targets-v2?month=5&year=2026
+POST /api/realise/save-targets-v2
 ```
 
 Delete is allowed only for connections whose last health status is not healthy.
@@ -81,3 +105,30 @@ Trigger from the API in the background:
 ```text
 POST /api/sync/sap/inventory/run/?company=jivo_oil_hanadb&section=master&section=stock
 ```
+
+## Realise dashboard
+
+Run migrations, then create a Control Center user. The same app login is used for inventory, database connections, and Realise Dashboard.
+
+```powershell
+uv run --with-requirements requirements.txt python manage.py migrate
+uv run --with-requirements requirements.txt python manage.py create_control_center_user --username admin --password "strong-password" --staff
+```
+
+Open:
+
+```text
+http://127.0.0.1:5174/
+```
+
+Realise-specific access profiles are optional now. Use `set_realise_access_profile` only when an existing Control Center user should be limited to `COMMODITY` or `PREMIUM` report rows.
+
+## Employee hierarchy
+
+The Control Center Employee Hierarchy module uses the configured SQL Server connection key below and calls the existing `[Hie]` stored procedures in JSAPLIVE3. It does not create local hierarchy tables.
+
+```env
+EMPLOYEE_HIERARCHY_CONNECTION_KEY=jsaplive
+```
+
+Read access requires the shared Control Center login. Create, update, deactivate, and relationship actions require a staff/superuser Control Center account.

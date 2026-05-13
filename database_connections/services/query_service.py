@@ -26,4 +26,4 @@ class DatabaseQueryService:
             raise
         except Exception as exc:
             logger.exception("Query failed for database instance %s", instance_key)
-            raise QueryExecutionError(f"Query failed for database instance: {instance_key}") from exc
+            raise QueryExecutionError(f"Query failed for database instance {instance_key}: {exc}") from exc

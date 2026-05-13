@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+import threading
 from typing import Any, Iterable
 
 
@@ -8,6 +9,7 @@ class BaseDatabaseBackend(ABC):
     def __init__(self, config, password: str):
         self.config = config
         self.password = password
+        self._execute_lock = threading.RLock()
 
     @abstractmethod
     def connect(self):

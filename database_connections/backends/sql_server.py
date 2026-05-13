@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 from typing import Any, Iterable
 
 from .base import BaseDatabaseBackend
+
+logger = logging.getLogger(__name__)
 
 
 def _odbc_value(value: object) -> str:
@@ -37,10 +40,23 @@ class SqlServerBackend(BaseDatabaseBackend):
         return self
 
     def close(self) -> None:
-        if hasattr(self, "connection"):
-            self.connection.close()
+        with self._execute_lock:
+            self._close_unlocked()
 
     def execute(self, sql: str, params: Iterable[Any] | None = None) -> list[dict[str, Any]]:
+        with self._execute_lock:
+            try:
+                return self._execute_once(sql, params)
+            except Exception as exc:
+                if not self._is_connection_error(exc):
+                    raise
+
+                logger.warning("SQL Server connection %s went stale; reconnecting and retrying once.", self.config.key)
+                self._close_unlocked()
+                self.connect()
+                return self._execute_once(sql, params)
+
+    def _execute_once(self, sql: str, params: Iterable[Any] | None = None) -> list[dict[str, Any]]:
         cursor = self.connection.cursor()
         try:
             cursor.execute(sql, list(params or []))
@@ -51,6 +67,35 @@ class SqlServerBackend(BaseDatabaseBackend):
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
         finally:
             cursor.close()
+
+    def _close_unlocked(self) -> None:
+        if hasattr(self, "connection"):
+            self.connection.close()
+
+    @staticmethod
+    def _is_connection_error(exc: Exception) -> bool:
+        try:
+            import pyodbc
+        except ImportError:
+            return False
+
+        if not isinstance(exc, pyodbc.Error):
+            return False
+
+        message = str(exc).lower()
+        stale_markers = [
+            "connection is busy",
+            "connection is closed",
+            "communication link failure",
+            "connection reset",
+            "transport-level error",
+            "the cursor's connection has been closed",
+            "08s01",
+            "08003",
+            "08007",
+            "hy000",
+        ]
+        return any(marker in message for marker in stale_markers)
 
     def health_check(self) -> dict[str, Any]:
         rows = self.execute("select 1 as ok")
